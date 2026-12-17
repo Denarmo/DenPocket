@@ -51,7 +51,7 @@ namespace denpocket {
 
 namespace {
 
-constexpr double kDsAudioRate = 32823.6328125;
+constexpr double kDsAudioRate = 48000.0;
 constexpr double kDsFps = 59.8261;
 
 void SyncRtcLocal(melonDS::NDS& nds) {
@@ -200,6 +200,8 @@ bool DsUnifiedRunner::Load(const struct retro_game_info* info) {
     }
 
     melonDS::NDSArgs ndsArgs;
+    ndsArgs.OutputSampleRate = kDsAudioRate;
+    ndsArgs.Interpolation = melonDS::AudioInterpolation::Cosine;
 #ifdef JIT_ENABLED
     if (opt_.jit) {
         melonDS::JITArgs jit;
@@ -773,9 +775,11 @@ void DsUnifiedRunner::RunFrame() {
 
     // Audio
     int16_t audioBuf[2048 * 2];
-    const int numSamples = nds_->SPU.ReadOutput(audioBuf, 2048);
-    if (g_audio_batch_cb && numSamples > 0) {
-        g_audio_batch_cb(audioBuf, static_cast<size_t>(numSamples));
+    int numSamples = 0;
+    while ((numSamples = nds_->SPU.ReadOutput(audioBuf, 2048)) > 0) {
+        if (g_audio_batch_cb) {
+            g_audio_batch_cb(audioBuf, static_cast<size_t>(numSamples));
+        }
     }
 
     // Companion only refreshed at <= 12 Hz when needed (never on every idle 60 Hz frame)

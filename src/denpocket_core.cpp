@@ -265,7 +265,7 @@ RETRO_API void retro_get_system_info(struct retro_system_info* info) {
     if (!info) return;
     std::memset(info, 0, sizeof(*info));
     info->library_name = "DenPocket";
-    info->library_version = "1.0.4";
+    info->library_version = "1.0.5";
     info->valid_extensions = "gba|gb|gbc|sgb|nds|dsi|ids|3ds|cci|cxi|3dsx|app";
     info->need_fullpath = true;
     info->block_extract = false;
