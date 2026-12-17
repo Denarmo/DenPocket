@@ -1,0 +1,11 @@
+/build*/
+/build-deps/
+/dist/
+*.user
+*.suo
+*.log
+*.pdb
+*.ilk
+.DS_Store
+__pycache__/
+*.pyc
