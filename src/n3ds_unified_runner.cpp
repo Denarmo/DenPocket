@@ -35,6 +35,8 @@ std::string MapCitraOption(const char* key) {
         { "citra_render_3d", "denpocket_3ds_render_3d", "off" },
         { "citra_factor_3d", "denpocket_3ds_factor_3d", "0" },
         { "citra_precompile_shaders", "denpocket_3ds_precompile_shaders", "enabled" },
+        { "citra_fulldex_widescreen", "denpocket_3ds_widescreen", "enabled" },
+        { "citra_fulldex_battle_zoom", "denpocket_3ds_battle_zoom", "off" },
     };
 
     for (const auto& m : kMappings) {

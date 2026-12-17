@@ -317,7 +317,7 @@ def main() -> int:
                 assert av.geometry.base_width == 400 and av.geometry.base_height == 480
                 assert h.max_views_count == 2
             else:
-                assert av.geometry.base_width == 400 and av.geometry.base_height == 240
+                assert av.geometry.base_width == 428 and av.geometry.base_height == 240
                 assert h.max_views_count == 0
 
     h.lib.retro_deinit()

@@ -69,6 +69,31 @@ inline const struct retro_core_option_v2_definition kOptionDefs[] = {
         "auto"
     },
     {
+        "denpocket_3ds_widescreen",
+        "3DS Widescreen (FullDex)",
+        "3DS Widescreen",
+        "Render supported 3DS Pokémon titles in true 16:9 widescreen with unstretched 2D HUD in FullDex single-screen mode.",
+        nullptr,
+        "n3ds",
+        { { "enabled", "Enabled" }, { "disabled", "Disabled" }, { nullptr, nullptr } },
+        "enabled"
+    },
+    {
+        "denpocket_3ds_battle_zoom",
+        "3DS Battle Zoom (FullDex)",
+        "3DS Battle Zoom",
+        "Pull the 3D battle camera back in FullDex single-screen mode.",
+        nullptr,
+        "n3ds",
+        {
+            { "off", "Off" },
+            { "1.25x", "1.25x" },
+            { "1.5x", "1.5x" },
+            { nullptr, nullptr }
+        },
+        "off"
+    },
+    {
         "denpocket_nds_3d_scale",
         "DS 3D Internal Scale",
         "3D Scale",
@@ -151,6 +176,31 @@ inline const struct retro_core_option_v2_definition kOptionDefs[] = {
         "auto"
     },
     {
+        "denpocket_3ds_widescreen",
+        "3DS Widescreen (FullDex)",
+        "3DS Widescreen",
+        "Render supported 3DS Pokémon titles in true 16:9 widescreen with unstretched 2D HUD in FullDex single-screen mode.",
+        nullptr,
+        "n3ds",
+        { { "enabled", "Enabled" }, { "disabled", "Disabled" }, { nullptr, nullptr } },
+        "enabled"
+    },
+    {
+        "denpocket_3ds_battle_zoom",
+        "3DS Battle Zoom (FullDex)",
+        "3DS Battle Zoom",
+        "Pull the 3D battle camera back in FullDex single-screen mode.",
+        nullptr,
+        "n3ds",
+        {
+            { "off", "Off" },
+            { "1.25x", "1.25x" },
+            { "1.5x", "1.5x" },
+            { nullptr, nullptr }
+        },
+        "off"
+    },
+    {
         "denpocket_gba_color_correction",
         "GBA LCD Color Correction",
         "Color Correction",
@@ -179,6 +229,31 @@ inline const struct retro_core_option_v2_definition kOptionDefs[] = {
         "gba",
         { { "auto", "Auto" }, { "off", "Off" }, { "on", "On" }, { nullptr, nullptr } },
         "auto"
+    },
+    {
+        "denpocket_3ds_widescreen",
+        "3DS Widescreen (FullDex)",
+        "3DS Widescreen",
+        "Render supported 3DS Pokémon titles in true 16:9 widescreen with unstretched 2D HUD in FullDex single-screen mode.",
+        nullptr,
+        "n3ds",
+        { { "enabled", "Enabled" }, { "disabled", "Disabled" }, { nullptr, nullptr } },
+        "enabled"
+    },
+    {
+        "denpocket_3ds_battle_zoom",
+        "3DS Battle Zoom (FullDex)",
+        "3DS Battle Zoom",
+        "Pull the 3D battle camera back in FullDex single-screen mode.",
+        nullptr,
+        "n3ds",
+        {
+            { "off", "Off" },
+            { "1.25x", "1.25x" },
+            { "1.5x", "1.5x" },
+            { nullptr, nullptr }
+        },
+        "off"
     },
 
     // Nintendo 3DS (Azahar)
@@ -233,6 +308,31 @@ inline const struct retro_core_option_v2_definition kOptionDefs[] = {
             { nullptr, nullptr }
         },
         "auto"
+    },
+    {
+        "denpocket_3ds_widescreen",
+        "3DS Widescreen (FullDex)",
+        "3DS Widescreen",
+        "Render supported 3DS Pokémon titles in true 16:9 widescreen with unstretched 2D HUD in FullDex single-screen mode.",
+        nullptr,
+        "n3ds",
+        { { "enabled", "Enabled" }, { "disabled", "Disabled" }, { nullptr, nullptr } },
+        "enabled"
+    },
+    {
+        "denpocket_3ds_battle_zoom",
+        "3DS Battle Zoom (FullDex)",
+        "3DS Battle Zoom",
+        "Pull the 3D battle camera back in FullDex single-screen mode.",
+        nullptr,
+        "n3ds",
+        {
+            { "off", "Off" },
+            { "1.25x", "1.25x" },
+            { "1.5x", "1.5x" },
+            { nullptr, nullptr }
+        },
+        "off"
     },
     {
         "denpocket_3ds_swap_screen",
