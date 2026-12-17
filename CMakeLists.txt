@@ -126,7 +126,7 @@ target_include_directories(gbads_embedded PRIVATE
 )
 target_compile_definitions(gbads_embedded PRIVATE
     ${DENPOCKET_MGBA_DEFS}
-    GBADS_VERSION="1.0.2"
+    GBADS_VERSION="1.0.3"
     GBADS_LIBRETRO
     XXH_NAMESPACE=gbads_
     crc32=gbaw_crc32

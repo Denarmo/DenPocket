@@ -46,6 +46,54 @@ void BuildWideImageFromGpu(WideImage& wideImg, const melonDS::NDS& nds, int topU
     }
 }
 
+// Verifies that the 2D composition on the top screen contains genuine 3D geometry and that the
+// wide renderer actually populated the wing columns beyond the native 4:3 frame.
+bool HasActiveWide3D(const ScreenImage& top, const WideImage* wide, int outW, int outH) {
+    if (!top.flags || !wide || !wide->pixels || wide->w <= 0 || wide->h <= 0 || outW <= 0 || outH <= 0) {
+        return false;
+    }
+    int layer3dCount = 0;
+    int layer3dTotal = 0;
+    for (int y = 0; y < 192; y += 4) {
+        const uint8_t* frow = top.flags + y * 256;
+        for (int x = 0; x < 256; x += 8) {
+            ++layer3dTotal;
+            if (LayerClass(frow[x]) == LAYER_3D) {
+                ++layer3dCount;
+            }
+        }
+    }
+    if (layer3dTotal == 0 || layer3dCount * 20 < layer3dTotal) {
+        return false;
+    }
+
+    const MergedView v = MergedMakeView(outW, outH);
+    const int screenX0 = std::clamp(static_cast<int>(std::floor(MergedWideX(v.originX, wide->w, outW, outH))), 0, wide->w);
+    const int screenX1 = std::clamp(static_cast<int>(std::ceil(MergedWideX(v.originX + 256.0f * v.unit, wide->w, outW, outH))), 0, wide->w);
+
+    int wingOpaque = 0;
+    int wingTotal = 0;
+    for (int y = 0; y < wide->h; y += 4) {
+        const uint32_t* wrow = wide->pixels + static_cast<size_t>(y) * wide->w;
+        if (screenX0 > 0) {
+            const int step = std::max(1, screenX0 / 8);
+            for (int x = 0; x < screenX0; x += step) {
+                ++wingTotal;
+                if ((wrow[x] >> 24) != 0) ++wingOpaque;
+            }
+        }
+        if (screenX1 < wide->w) {
+            const int span = wide->w - screenX1;
+            const int step = std::max(1, span / 8);
+            for (int x = screenX1; x < wide->w; x += step) {
+                ++wingTotal;
+                if ((wrow[x] >> 24) != 0) ++wingOpaque;
+            }
+        }
+    }
+    return wingTotal > 0 && wingOpaque * 10 >= wingTotal;
+}
+
 void Bw2DexSides(Scene& sc, float viewWidth) {
     if (sc.items.size() < 2) return;
     const Element& top = sc.items[0];
@@ -830,7 +878,7 @@ Scene DsFulldexMerge::Gen4BattleInput(uint32_t frame, const DsMergeConfig& cfg,
     Scene sc;
     sc.name = "battle";
     sc.items = { FullScreen(0) };
-    sc.edgeFill = true;
+    sc.edgeFill = false;
     const uint32_t* b = screens[1].pixels;
     if (!b) return sc;
 
@@ -1155,7 +1203,7 @@ Scene DsFulldexMerge::PickSceneBw2(uint32_t frame, const melonDS::NDS& nds, cons
     auto only = [&](const char* name, int screen) {
         sc.name = name;
         sc.items = { FullScreen(screen) };
-        sc.softBars = true;
+        sc.softBars = false;
         return sc;
     };
     const float viewLeft = 128.0f - viewWidth * 0.5f;
@@ -1205,7 +1253,7 @@ Scene DsFulldexMerge::PickSceneBw2(uint32_t frame, const melonDS::NDS& nds, cons
             sc.name = funcWatch_.Ran(pt_.field, 8) ? "overworld" : "top";
             sc.items = { FullScreen(0) };
             sc.wide = (viewWidth > 256.5f) && funcWatch_.Ran(pt_.field, 8);
-            sc.softBars = !sc.wide;
+            sc.softBars = false;
             if (pt_.Weather(funcWatch_, 4)) sc.weatherObj = true;
             return sc;
         }
@@ -1215,7 +1263,8 @@ Scene DsFulldexMerge::PickSceneBw2(uint32_t frame, const melonDS::NDS& nds, cons
         }
         sc.name = "top";
         sc.items = { FullScreen(0) };
-        sc.wide = (viewWidth > 256.5f);
+        sc.wide = false;
+        sc.softBars = false;
         return sc;
     }
 
@@ -1241,7 +1290,7 @@ Scene DsFulldexMerge::PickSceneBw2(uint32_t frame, const melonDS::NDS& nds, cons
         if (viewWidth > 256.0f && funcWatch_.Ran(bw2_.dexList, 4)) {
             Bw2DexSides(sc, viewWidth);
         } else {
-            sc.softBars = true;
+            sc.softBars = false;
         }
         if (bw1_.on) bw1_.Adjust(sc, viewWidth, screens);
         lastKnownBw2_ = sc;
@@ -1315,7 +1364,7 @@ Scene DsFulldexMerge::PickSceneBw2(uint32_t frame, const melonDS::NDS& nds, cons
         sc.name = "battle";
         sc.items = { FullScreen(0) };
         sc.wide = (viewWidth > 256.5f) && !TopScreenFaded(nds, TopUnitOf(nds)) && !funcWatch_.Ran(bw2_.evolution, 4);
-        sc.edgeFill = !sc.wide;
+        sc.edgeFill = false;
         if (bw1_.on) {
             bw1_.topFaded = TopScreenFaded(nds, TopUnitOf(nds));
             bw1_.Adjust(sc, viewWidth, screens);
@@ -1414,7 +1463,7 @@ Scene DsFulldexMerge::PickSceneHgss(uint32_t frame, const melonDS::NDS& nds, con
     auto only = [&](const char* name, int screen) {
         sc.name = name;
         sc.items = { FullScreen(screen) };
-        sc.softBars = true;
+        sc.softBars = false;
         return sc;
     };
 
@@ -1545,7 +1594,7 @@ Scene DsFulldexMerge::PickSceneHgss(uint32_t frame, const melonDS::NDS& nds, con
     sc.name = FieldActive() ? "overworld" : "top";
     sc.items = { FullScreen(0) };
     sc.wide = worldWide && FieldActive();
-    sc.softBars = !sc.wide;
+    sc.softBars = false;
     if (ProbeActive(probeLeaves_, 4)) sc.weatherRepeat = LAYER_BG2;
     return sc;
 }
@@ -1554,14 +1603,11 @@ Scene DsFulldexMerge::PickSceneHgss(uint32_t frame, const melonDS::NDS& nds, con
 // Per-Frame Merged Scene Resolution & Composition
 // -----------------------------------------------------------------------------
 
-void DsFulldexMerge::ComposeMerged(uint32_t frame, melonDS::NDS& nds, const DsMergeConfig& cfg,
-                                   ScreenImage screenImages[7], int topUnit,
-                                   int outW, int outH, float viewWidth,
-                                   std::vector<uint32_t>& outPixels) {
+void DsFulldexMerge::UpdateTracking(const melonDS::NDS& nds, const ScreenImage screenImages[7],
+                                    bool& fieldNow, bool& appBottomNow) {
     const uint32_t* topPx = screenImages[0].pixels;
     const uint32_t* botPx = screenImages[1].pixels;
 
-    // Update section streaks (for AutoFocus & appOwnSection)
     for (melonDS::u32 sec = 0; sec < rc_num_sections && sec < sectionStreak_.size(); sec++) {
         const unsigned last = rc_section_last_frame[sec];
         if (!last || last + 3 < rc_current_frame()) sectionStreak_[sec] = 0;
@@ -1571,7 +1617,7 @@ void DsFulldexMerge::ComposeMerged(uint32_t frame, melonDS::NDS& nds, const DsMe
         battleSubmenuLast_ = rc_current_frame();
     }
 
-    bool appBottomNow = false;
+    appBottomNow = false;
     for (const RcApp* app : focus_.bottomApps) {
         if (AppActive(app->name)) { appBottomNow = true; break; }
     }
@@ -1589,8 +1635,8 @@ void DsFulldexMerge::ComposeMerged(uint32_t frame, melonDS::NDS& nds, const DsMe
         const unsigned now = rc_current_frame();
         fieldHeldByFade_ = last != 0 && last + 90 >= now && topPx && AutoFocusState::Blank(topPx) && !appBottomNow;
     }
-    const bool fieldNow = ((rc_probe_last_frame(probeFieldMap_) + 1 >= rc_current_frame()) &&
-                           rc_probe_last_frame(probeFieldMap_) != 0) || fieldHeldByFade_;
+    fieldNow = ((rc_probe_last_frame(probeFieldMap_) + 1 >= rc_current_frame()) &&
+                rc_probe_last_frame(probeFieldMap_) != 0) || fieldHeldByFade_;
 
     if (topPx && botPx) {
         focus_.Update(topPx, botPx, fieldNow, appBottomNow);
@@ -1598,6 +1644,19 @@ void DsFulldexMerge::ComposeMerged(uint32_t frame, melonDS::NDS& nds, const DsMe
 
     const bool writing = SaveWriting();
     fieldHeldBySave_ = writing && FieldActive();
+}
+
+void DsFulldexMerge::ComposeMerged(uint32_t frame, melonDS::NDS& nds, const DsMergeConfig& cfg,
+                                   ScreenImage screenImages[7], int topUnit,
+                                   int outW, int outH, float viewWidth,
+                                   std::vector<uint32_t>& outPixels) {
+    const uint32_t* topPx = screenImages[0].pixels;
+    const uint32_t* botPx = screenImages[1].pixels;
+
+    bool fieldNow = false;
+    bool appBottomNow = false;
+    UpdateTracking(nds, screenImages, fieldNow, appBottomNow);
+    const bool writing = SaveWriting();
 
     SmButtons::S().on = cfg.battleButtonsSunMoon;
 
@@ -1732,10 +1791,11 @@ void DsFulldexMerge::ComposeMerged(uint32_t frame, melonDS::NDS& nds, const DsMe
         screenImages[2].flags = nullptr;
     }
 
+    if ((funcWatchOn_ || portableWatchOn_) && scene_.wide && MergedEdgesArePicture(scene_, screenImages)) {
+        pictureFrame_ = frame ? frame : 1;
+    }
+
     if (funcWatchOn_) {
-        if (scene_.wide && MergedEdgesArePicture(scene_, screenImages)) {
-            pictureFrame_ = frame ? frame : 1;
-        }
         for (int s = 0; s < 2; s++) {
             const int extra = std::max(scene_.extraRows[s], 0);
             const int skip = scene_.redrawSkip[s];
@@ -1792,7 +1852,12 @@ void DsFulldexMerge::ComposeMerged(uint32_t frame, melonDS::NDS& nds, const DsMe
             screenImages[s].edgeBlend = nullptr;
             screenImages[s].edgeFlat = nullptr;
         }
-        scene_.narrow = scene_.wide && pictureFrame_ != 0 && frame - pictureFrame_ < 10;
+    }
+
+    if (scene_.wide && pictureFrame_ != 0 && frame - pictureFrame_ < 10) {
+        scene_.wide = false;
+        scene_.narrow = false;
+        scene_.softBars = false;
     }
 
     WideImage wideImg;
@@ -1806,7 +1871,66 @@ void DsFulldexMerge::ComposeMerged(uint32_t frame, melonDS::NDS& nds, const DsMe
         }
     }
 
-    MergedCompose(scene_, screenImages, outW, outH, outPixels, false, useWide);
+    if (scene_.wide && (!useWide || (!useWide->placed && !HasActiveWide3D(screenImages[0], useWide, outW, outH)))) {
+        scene_.wide = false;
+        scene_.softBars = false;
+        scene_.edgeFill = false;
+    }
+
+    MergedCompose(scene_, screenImages, outW, outH, outPixels, false, scene_.wide ? useWide : nullptr);
+}
+
+void DsFulldexMerge::ComposeDualTop(uint32_t frame, melonDS::NDS& nds, const DsMergeConfig& cfg,
+                                    ScreenImage screenImages[7], int topUnit,
+                                    int outW, int topH, float viewWidth,
+                                    std::vector<uint32_t>& outPixels) {
+    bool fieldNow = false;
+    bool appBottomNow = false;
+    UpdateTracking(nds, screenImages, fieldNow, appBottomNow);
+
+    const bool battle = DetectBattle();
+    Scene topScene;
+    topScene.name = battle ? "battle" : (FieldActive() ? "overworld" : "top");
+    topScene.items = { FullScreen(0) };
+    topScene.smartEdges = true;
+    topScene.wide = false;
+    topScene.edgeFill = false;
+    topScene.softBars = false;
+    if (pt_.on && pt_.Weather(funcWatch_, 4)) {
+        topScene.weatherObj = true;
+    } else if (ProbeActive(probeLeaves_, 4)) {
+        topScene.weatherRepeat = LAYER_BG2;
+    }
+
+    WideImage wideImg;
+    BuildWideImageFromGpu(wideImg, nds, topUnit);
+    WideImage battleImg;
+    const WideImage* useWide = wideImg.pixels ? &wideImg : nullptr;
+
+    MergedPrepareEdgeWindows(topScene, screenImages);
+
+    if (cfg.wide3d && viewWidth > 256.5f && (funcWatchOn_ || portableWatchOn_) && !TopScreenFaded(nds, topUnit)) {
+        if (battle) {
+            if (cfg.battleWide) {
+                const int extend = std::max(0, static_cast<int>(std::ceil((viewWidth - 256.0f) * 0.5f)));
+                if (battleWide_.Build(nds, screenImages[0], extend, useWide, viewWidth, battleImg, topUnit)) {
+                    useWide = &battleImg;
+                    topScene.wide = true;
+                }
+            }
+        } else if (FieldActive() || ProbeActive(probeEvolution_, 6)) {
+            if (MergedEdgesArePicture(topScene, screenImages)) {
+                pictureFrame_ = frame ? frame : 1;
+            }
+            const bool pictureCutIn = (pictureFrame_ != 0 && frame - pictureFrame_ < 10);
+            if (!pictureCutIn && HasActiveWide3D(screenImages[0], useWide, outW, topH)) {
+                topScene.wide = true;
+            }
+        }
+    }
+
+    scene_ = topScene;
+    MergedCompose(topScene, screenImages, outW, topH, outPixels, false, topScene.wide ? useWide : nullptr);
 }
 
 } // namespace denpocket

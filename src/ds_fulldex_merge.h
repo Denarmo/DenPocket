@@ -67,6 +67,7 @@ public:
     bool IsRomHack() const { return romHack_; }
     bool FuncWatchOn() const { return funcWatchOn_; }
     bool PortableWatchOn() const { return portableWatchOn_; }
+    bool IsPt() const { return pt_.on; }
     bool DetectBattle() const;
     bool FieldActive() const;
 
@@ -82,6 +83,13 @@ public:
                        ScreenImage screenImages[7], int topUnit,
                        int outW, int outH, float viewWidth,
                        std::vector<uint32_t>& outPixels);
+
+    // Composes the top display for dual-screen handhelds with strict 3D wing gating and
+    // clean 4:3 black pillarboxes on 2D screens/cuts.
+    void ComposeDualTop(uint32_t frame, melonDS::NDS& nds, const DsMergeConfig& cfg,
+                        ScreenImage screenImages[7], int topUnit,
+                        int outW, int topH, float viewWidth,
+                        std::vector<uint32_t>& outPixels);
 
     const Scene& LastScene() const { return scene_; }
 
@@ -112,6 +120,8 @@ private:
     bool TopScreenFaded(const melonDS::NDS& nds, int topUnit) const;
     bool WeatherParticles() const;
 
+    void UpdateTracking(const melonDS::NDS& nds, const ScreenImage screenImages[7],
+                        bool& fieldNow, bool& appBottomNow);
     Scene PickSceneBw2(uint32_t frame, const melonDS::NDS& nds, const DsMergeConfig& cfg,
                        float viewWidth, const ScreenImage* screens);
     Scene PickSceneHgss(uint32_t frame, const melonDS::NDS& nds, const DsMergeConfig& cfg,

@@ -742,7 +742,8 @@ void DsUnifiedRunner::RunFrame() {
     }
 
     // Configure widescreen 3D before stepping melonDS
-    const bool wantWide3d = opt_.widescreen && viewWidth > 256.5f && !sbsMode;
+    const bool wantWide3d = opt_.widescreen && viewWidth > 256.5f && !sbsMode &&
+                            (merge_.FuncWatchOn() || merge_.PortableWatchOn());
     if (wantWide3d) {
         const bool walking = (dsKeys & ((1u << 4) | (1u << 5) | (1u << 6) | (1u << 7))) != 0;
         const bool closeCam = !opt_.zoom || inBattlePrev_;
@@ -755,7 +756,7 @@ void DsUnifiedRunner::RunFrame() {
         melonDS::Wide.Zoom = opt_.zoom ? zoom_.zoom : 1.0f;
         melonDS::Wide.LookX = opt_.zoom ? zoom_.lookX : 0.0f;
         melonDS::Wide.LookY = opt_.zoom ? zoom_.lookY : 0.0f;
-        melonDS::Wide.ExtendEdges = profile_.gen5;
+        melonDS::Wide.ExtendEdges = merge_.FuncWatchOn() && !merge_.IsPt();
     } else {
         melonDS::Wide.Owner = nullptr;
     }
@@ -809,27 +810,8 @@ void DsUnifiedRunner::RunFrame() {
 
     if (dualMode) {
         // Display 0 (top half): Widescreen/HD DS top screen via FullDex Merge compositor ("top" / "battle")
-        Scene topScene;
-        topScene.name = merge_.DetectBattle() ? "battle" : "top";
-        topScene.items = { FullScreen(0) };
-        topScene.smartEdges = true;
-        topScene.wide = wantWide3d && !merge_.DetectBattle();
-        topScene.edgeFill = merge_.DetectBattle() && wantWide3d;
-        topScene.softBars = !topScene.wide && !topScene.edgeFill;
-
-        WideImage wideImg{};
-        if (melonDS::Wide.Owner == &nds_->GPU.GPU3D && melonDS::Wide.Front &&
-            melonDS::Wide.FrontW > 0 && melonDS::Wide.FrontH > 0) {
-            wideImg.pixels = melonDS::Wide.Front;
-            wideImg.w = melonDS::Wide.FrontW;
-            wideImg.h = melonDS::Wide.FrontH;
-            wideImg.serial = melonDS::Wide.FrontSerial;
-            const auto& u = topUnit == 0 ? nds_->GPU.GPU2D_A : nds_->GPU.GPU2D_B;
-            wideImg.fadeMode = (u.MasterBrightness >> 14) & 3;
-            wideImg.fade = std::min(16, u.MasterBrightness & 0x1F);
-        }
         topBuf_.resize(static_cast<size_t>(outW) * static_cast<size_t>(topH));
-        MergedCompose(topScene, screenImages, outW, topH, topBuf_, false, wideImg.pixels ? &wideImg : nullptr);
+        merge_.ComposeDualTop(frame_, *nds_, mergeCfg_, screenImages, topUnit, outW, topH, viewWidth, topBuf_);
         std::memcpy(outPixels_.data(), topBuf_.data(), topBuf_.size() * sizeof(uint32_t));
 
         uint32_t* botDst = outPixels_.data() + static_cast<size_t>(topH) * static_cast<size_t>(outW);
