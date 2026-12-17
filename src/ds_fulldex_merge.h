@@ -84,8 +84,7 @@ public:
                        int outW, int outH, float viewWidth,
                        std::vector<uint32_t>& outPixels);
 
-    // Composes the top display for dual-screen handhelds with strict 3D wing gating and
-    // clean 4:3 black pillarboxes on 2D screens/cuts.
+    // Composes the top display for dual-screen handhelds with full 16:9 3D and glitch-free 16:9 2D side extension.
     void ComposeDualTop(uint32_t frame, melonDS::NDS& nds, const DsMergeConfig& cfg,
                         ScreenImage screenImages[7], int topUnit,
                         int outW, int topH, float viewWidth,
@@ -247,6 +246,7 @@ private:
 
     uint32_t prevShoesKeys_ = 0;
     uint32_t lastWideSerial_ = 0;
+    uint32_t wideFrames_ = 0;
 
     // Persistent scratch buffers (avoids per-frame heap allocs inside RenderScreenRows)
     std::vector<uint32_t> tallPx_[2][2];
