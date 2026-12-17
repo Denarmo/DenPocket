@@ -310,6 +310,16 @@ inline const struct retro_core_option_v2_definition kOptionDefs[] = {
         },
         "0"
     },
+    {
+        "denpocket_3ds_precompile_shaders",
+        "Precompile Shaders on Launch",
+        "Precompile Shaders",
+        "Precompile cached and game shaders before gameplay starts to reduce Vulkan stutter.",
+        nullptr,
+        "n3ds",
+        { { "enabled", "Enabled" }, { "disabled", "Disabled" }, { nullptr, nullptr } },
+        "enabled"
+    },
 
     { nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, { { nullptr, nullptr } }, nullptr }
 };

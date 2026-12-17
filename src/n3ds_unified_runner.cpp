@@ -34,6 +34,7 @@ std::string MapCitraOption(const char* key) {
         { "citra_is_new_3ds", "denpocket_3ds_is_new_3ds", "New 3DS" },
         { "citra_render_3d", "denpocket_3ds_render_3d", "off" },
         { "citra_factor_3d", "denpocket_3ds_factor_3d", "0" },
+        { "citra_precompile_shaders", "denpocket_3ds_precompile_shaders", "enabled" },
     };
 
     for (const auto& m : kMappings) {
