@@ -245,8 +245,19 @@ def main() -> int:
 
     gba_rom = find_first(r"D:\ROMS\GBA\Pokemon*.gba") or find_first(r"D:\ROMS\GBA\*.gba")
     if gba_rom:
-        h.run_rom(gba_rom, {"denpocket_gba_second_screen": "auto"}, views_presents=0, frames=180)
-        h.run_rom(gba_rom, {"denpocket_gba_second_screen": "auto"}, views_presents=1, frames=180)
+        h.run_rom(gba_rom, {"denpocket_gba_second_screen": "auto", "denpocket_host_displays": "1"}, views_presents=0, frames=180)
+        assert h.last_frame_w == 480 and h.last_frame_h == 320, f"Expected 480x320 GBA 1-screen, got {h.last_frame_w}x{h.last_frame_h}"
+        assert h.max_views_count == 0, f"Expected 0 views on GBA 1-screen, got {h.max_views_count}"
+        h.run_rom(gba_rom, {"denpocket_gba_second_screen": "auto", "denpocket_host_displays": "2"}, views_presents=1, frames=180)
+        assert h.last_frame_w == 480 and h.last_frame_h == 640, f"Expected 480x640 GBA 2-screen, got {h.last_frame_w}x{h.last_frame_h}"
+        assert h.max_views_count == 2, f"Expected 2 views on GBA 2-screen, got {h.max_views_count}"
+
+    # Verify GBA game without a gba-ds profile stays single-screen even on a 2-screen host
+    gba_all = sorted(glob.glob(r"D:\ROMS\GBA\*.gba"))
+    gba_non_poke = next((pathlib.Path(p) for p in gba_all if "pokemon" not in os.path.basename(p).lower()), None)
+    if gba_non_poke:
+        h.run_rom(gba_non_poke, {"denpocket_gba_second_screen": "auto", "denpocket_host_displays": "2"}, views_presents=1, frames=60, test_state=False)
+        print(f"  GBA non-Pokemon ({gba_non_poke.name}): {h.last_frame_w}x{h.last_frame_h} views={h.max_views_count}")
 
     for pat in [
         r"D:\ROMS\NDS\*HeartGold*.nds",
@@ -257,24 +268,57 @@ def main() -> int:
         rom = find_first(pat)
         if not rom:
             continue
-        # Test FullDex 2-into-1 single-screen merged mode
-        h.run_rom(rom, {"denpocket_nds_screen_mode": "single_wide", "denpocket_nds_3d_scale": "2"}, views_presents=0, frames=180)
-        # Test Auto dual-screen SET_VIDEO_VIEWS mode
-        h.run_rom(rom, {"denpocket_nds_screen_mode": "auto", "denpocket_nds_3d_scale": "2"}, views_presents=1, frames=180)
+        # Test Auto 1-screen (FullDex 2-into-1 merged widescreen, 0 video views)
+        h.run_rom(rom, {"denpocket_nds_screen_mode": "auto", "denpocket_host_displays": "1", "denpocket_nds_3d_scale": "2"}, views_presents=0, frames=180)
+        assert h.max_views_count == 0, f"Expected 0 views on DS 1-screen auto, got {h.max_views_count}"
+        assert h.last_frame_w > h.last_frame_h, f"Expected widescreen DS merged frame, got {h.last_frame_w}x{h.last_frame_h}"
+        # Test Auto 2-screen (SET_VIDEO_VIEWS mode)
+        h.run_rom(rom, {"denpocket_nds_screen_mode": "auto", "denpocket_host_displays": "2", "denpocket_nds_3d_scale": "2"}, views_presents=1, frames=180)
+        assert h.max_views_count == 2, f"Expected 2 views on DS 2-screen auto, got {h.max_views_count}"
 
-    # 3DS sanity load (headless has no GL/Vk context; verifies Azahar option & geometry routing)
-    n3ds_rom = find_first(r"D:\ROMS\3DS\*Pokemon*.3ds") or find_first(r"D:\ROMS\3DS\*Pokemon*.cci") or find_first(r"D:\ROMS\3DS\*.3ds")
+    # Verify non-Pokemon DS game stays standard stacked (256*scale x 384*scale) on 1-screen
+    nds_all = sorted(glob.glob(r"D:\ROMS\NDS\*.nds"))
+    nds_other = next((pathlib.Path(p) for p in nds_all if "pokemon" not in os.path.basename(p).lower()), None)
+    if nds_other:
+        h.run_rom(nds_other, {"denpocket_nds_screen_mode": "auto", "denpocket_host_displays": "1", "denpocket_nds_3d_scale": "2"}, views_presents=0, frames=60, test_state=False)
+        assert h.last_frame_w == 512 and h.last_frame_h == 768, f"Expected 512x768 stacked non-FullDex DS, got {h.last_frame_w}x{h.last_frame_h}"
+
+    # 3DS auto-detection tests (Software renderer for headless verification)
+    n3ds_rom = (
+        find_first(r"D:\ROMS\3DS\*Omega*Ruby*.3ds")
+        or find_first(r"D:\ROMS\3DS\*Pokemon*.3ds")
+        or find_first(r"D:\ROMS\3DS\*Pokemon*.cci")
+        or find_first(r"D:\ROMS\3DS\*.3ds")
+    )
     if n3ds_rom:
-        gi = RetroGameInfo(str(n3ds_rom).encode("utf-8"), None, 0, None)
-        h.vars = {b"denpocket_3ds_graphics_api": b"Software", b"denpocket_3ds_resolution_factor": b"1"}
-        ok = h.lib.retro_load_game(ctypes.byref(gi))
-        assert ok, f"3DS software load failed for {n3ds_rom}"
-        av = RetroSystemAvInfo()
-        h.lib.retro_get_system_av_info(ctypes.byref(av))
-        for _ in range(30):
-            h.lib.retro_run()
-        h.lib.retro_unload_game()
-        print(f"[PASS] 3DS {n3ds_rom.name}: {av.geometry.base_width}x{av.geometry.base_height} @ {av.timing.fps:.1f}Hz")
+        for dual in (False, True):
+            gi = RetroGameInfo(str(n3ds_rom).encode("utf-8"), None, 0, None)
+            h.vars = {
+                b"denpocket_3ds_graphics_api": b"Software",
+                b"denpocket_3ds_resolution_factor": b"1",
+                b"denpocket_3ds_layout_option": b"auto",
+                b"denpocket_host_displays": b"2" if dual else b"1",
+            }
+            h.views_presents = 1 if dual else 0
+            h.last_views_count = 0
+            h.max_views_count = 0
+            ok = h.lib.retro_load_game(ctypes.byref(gi))
+            assert ok, f"3DS software load failed for {n3ds_rom}"
+            av = RetroSystemAvInfo()
+            h.lib.retro_get_system_av_info(ctypes.byref(av))
+            for _ in range(30):
+                h.lib.retro_run()
+            h.lib.retro_unload_game()
+            print(
+                f"[PASS] 3DS {n3ds_rom.name} (dual={int(dual)}): "
+                f"{av.geometry.base_width}x{av.geometry.base_height}, views={h.max_views_count} @ {av.timing.fps:.1f}Hz"
+            )
+            if dual:
+                assert av.geometry.base_width == 400 and av.geometry.base_height == 480
+                assert h.max_views_count == 2
+            else:
+                assert av.geometry.base_width == 400 and av.geometry.base_height == 240
+                assert h.max_views_count == 0
 
     h.lib.retro_deinit()
     print("ALL SMOKE TESTS PASSED")

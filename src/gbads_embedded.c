@@ -33,3 +33,13 @@
 #define retro_get_memory_size gbads_retro_get_memory_size
 
 #include "../../gba-ds/src/libretro.c"
+
+bool gbads_has_game_profile(void) {
+    if (!loaded) {
+        return false;
+    }
+    return profile_find(emu.gameCode) != NULL ||
+           hud.hudProf != NULL ||
+           hud.combatProf != NULL ||
+           pickProf != NULL;
+}

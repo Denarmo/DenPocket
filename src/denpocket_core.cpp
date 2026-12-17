@@ -134,6 +134,13 @@ unsigned GetVideoViewsStatus() {
     return status;
 }
 
+bool HostHasDualDisplays() {
+    if ((GetVideoViewsStatus() & RETRO_VIDEO_VIEWS_STATUS_PRESENTS) != 0) {
+        return true;
+    }
+    return GetOption("denpocket_host_displays", "1") == "2";
+}
+
 bool SetVideoViews(const struct retro_video_views* views) {
     if (!g_env_cb) return false;
     return g_env_cb(RETRO_ENVIRONMENT_SET_VIDEO_VIEWS, const_cast<struct retro_video_views*>(views));
@@ -265,7 +272,7 @@ RETRO_API void retro_get_system_info(struct retro_system_info* info) {
     if (!info) return;
     std::memset(info, 0, sizeof(*info));
     info->library_name = "DenPocket";
-    info->library_version = "1.0.6";
+    info->library_version = "1.0.7";
     info->valid_extensions = "gba|gb|gbc|sgb|nds|dsi|ids|3ds|cci|cxi|3dsx|app";
     info->need_fullpath = true;
     info->block_extract = false;

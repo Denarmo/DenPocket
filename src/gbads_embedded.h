@@ -32,6 +32,7 @@ void gbads_retro_unload_game(void);
 unsigned gbads_retro_get_region(void);
 void* gbads_retro_get_memory_data(unsigned id);
 size_t gbads_retro_get_memory_size(unsigned id);
+bool gbads_has_game_profile(void);
 
 #ifdef __cplusplus
 }

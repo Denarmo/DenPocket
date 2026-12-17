@@ -49,6 +49,7 @@ int GetOptionInt(const char* key, int fallback = 0);
 std::string GetSaveDir();
 std::string GetSystemDir();
 unsigned GetVideoViewsStatus();
+bool HostHasDualDisplays();
 bool SetVideoViews(const struct retro_video_views* views);
 void Log(enum retro_log_level level, const char* fmt, ...);
 

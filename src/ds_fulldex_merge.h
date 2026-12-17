@@ -68,6 +68,7 @@ public:
     bool FuncWatchOn() const { return funcWatchOn_; }
     bool PortableWatchOn() const { return portableWatchOn_; }
     bool IsPt() const { return pt_.on; }
+    bool IsFulldexSupported() const { return funcWatchOn_ || portableWatchOn_ || pt_.on; }
     bool DetectBattle() const;
     bool FieldActive() const;
 

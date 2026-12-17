@@ -130,23 +130,47 @@ DsUnifiedRunner::OptionsSnapshot DsUnifiedRunner::ReadOptions() const {
     o.repelPrompt = GetOptionBool("denpocket_nds_repel_prompt", false);
     o.touchCursor = GetOptionBool("denpocket_nds_touch_cursor", true);
     o.zoom = (GetOption("denpocket_nds_zoom", "100") != "100");
-    o.dualHost = (GetOption("denpocket_host_displays", "1") == "2") ||
-                 ((GetVideoViewsStatus() & RETRO_VIDEO_VIEWS_STATUS_PRESENTS) != 0);
+    o.dualHost = HostHasDualDisplays();
     o.themeKey = GetOption("denpocket_host_theme", "blue");
     return o;
 }
 
-void DsUnifiedRunner::ComputeDimensions(const OptionsSnapshot& opt, bool dualActive,
+DsUnifiedRunner::DsLayoutMode DsUnifiedRunner::ResolveLayoutMode(const OptionsSnapshot& opt) const {
+    if (opt.screenMode == "single_wide") {
+        return DsLayoutMode::MergedFulldex;
+    }
+    if (opt.screenMode == "dual_side_by_side") {
+        return DsLayoutMode::SideBySide;
+    }
+    if (opt.screenMode == "dual_top_bottom") {
+        return opt.dualHost ? DsLayoutMode::DualViews : DsLayoutMode::StackedStandard;
+    }
+    // Auto mode: 2-screen hardware uses VIDEO_VIEWS dual layout; 1-screen uses FullDex merge for
+    // supported Pokemon DS titles and standard stacked top/bottom for other DS games so both screens remain usable.
+    if (opt.dualHost) {
+        return DsLayoutMode::DualViews;
+    }
+    return merge_.IsFulldexSupported() ? DsLayoutMode::MergedFulldex : DsLayoutMode::StackedStandard;
+}
+
+void DsUnifiedRunner::ComputeDimensions(const OptionsSnapshot& opt, DsLayoutMode mode,
                                         int& outW, int& outH, float& outAspect) const {
     const int baseSingleH = std::clamp(opt.scale3d * 192, 192, 768);
-    if (dualActive) {
+    if (mode == DsLayoutMode::DualViews) {
         const float topAspect = opt.widescreen ? (16.0f / 9.0f) : (4.0f / 3.0f);
         outW = (static_cast<int>(std::lround(baseSingleH * topAspect)) + 1) & ~1;
         outH = baseSingleH * 2;
         outAspect = static_cast<float>(outW) / static_cast<float>(outH);
         return;
     }
-    if (opt.screenMode == "dual_side_by_side") {
+    if (mode == DsLayoutMode::StackedStandard) {
+        const int s = std::clamp(opt.scale3d, 1, 4);
+        outW = 256 * s;
+        outH = 384 * s;
+        outAspect = 256.0f / 384.0f;
+        return;
+    }
+    if (mode == DsLayoutMode::SideBySide) {
         outW = (baseSingleH * 512 / 192 + 1) & ~1;
         outH = baseSingleH;
         outAspect = static_cast<float>(outW) / static_cast<float>(outH);
@@ -289,6 +313,9 @@ bool DsUnifiedRunner::Load(const struct retro_game_info* info) {
     wasRepelActive_ = false;
     dualShowCompanion_ = false;
     viewsSent_ = false;
+    lastReportedW_ = 0;
+    lastReportedH_ = 0;
+    lastReportedAspect_ = 0.0f;
     nav_ = FdNav::State{};
     companionView_.open = false;
     loaded_ = true;
@@ -313,6 +340,10 @@ void DsUnifiedRunner::Unload() {
         SetVideoViews(&empty);
         viewsSent_ = false;
     }
+    viewsSent_ = false;
+    lastReportedW_ = 0;
+    lastReportedH_ = 0;
+    lastReportedAspect_ = 0.0f;
     actions_.reset();
     nds_.reset();
     rom_.clear();
@@ -355,12 +386,14 @@ void DsUnifiedRunner::ApplyOptions() {
 void DsUnifiedRunner::GetAvInfo(struct retro_system_av_info* info) {
     if (!info) return;
     opt_ = ReadOptions();
-    const bool viewsAvail = (GetVideoViewsStatus() & RETRO_VIDEO_VIEWS_STATUS_PRESENTS) != 0;
-    const bool dualActive = (opt_.screenMode == "dual_top_bottom") ||
-                            (opt_.screenMode == "auto" && (viewsAvail || opt_.dualHost));
+    const DsLayoutMode layoutMode = ResolveLayoutMode(opt_);
     int w = 0, h = 0;
     float aspect = 16.0f / 9.0f;
-    ComputeDimensions(opt_, dualActive, w, h, aspect);
+    ComputeDimensions(opt_, layoutMode, w, h, aspect);
+
+    lastReportedW_ = w;
+    lastReportedH_ = h;
+    lastReportedAspect_ = aspect;
 
     std::memset(info, 0, sizeof(*info));
     info->geometry.base_width = static_cast<unsigned>(w);
@@ -573,10 +606,12 @@ void DsUnifiedRunner::RunFrame() {
 
     const unsigned viewsStatus = GetVideoViewsStatus();
     const bool viewsPresents = (viewsStatus & RETRO_VIDEO_VIEWS_STATUS_PRESENTS) != 0;
-    const bool dualMode = (opt_.screenMode == "dual_top_bottom") ||
-                          (opt_.screenMode == "auto" && (viewsPresents || opt_.dualHost));
-    const bool sbsMode = (!dualMode && opt_.screenMode == "dual_side_by_side");
-    const bool mergedMode = !dualMode && !sbsMode;
+    opt_.dualHost = HostHasDualDisplays();
+    const DsLayoutMode layoutMode = ResolveLayoutMode(opt_);
+    const bool dualMode = (layoutMode == DsLayoutMode::DualViews);
+    const bool sbsMode = (layoutMode == DsLayoutMode::SideBySide);
+    const bool stackedMode = (layoutMode == DsLayoutMode::StackedStandard);
+    const bool mergedMode = (layoutMode == DsLayoutMode::MergedFulldex);
     const EmuDenUi::Theme theme = EmuDenUi::ThemeNamed(opt_.themeKey);
 
     uint32_t curMask = 0;
@@ -606,9 +641,23 @@ void DsUnifiedRunner::RunFrame() {
 
     int outW = 0, outH = 0;
     float outAspect = 16.0f / 9.0f;
-    ComputeDimensions(opt_, dualMode, outW, outH, outAspect);
-    const int topH = dualMode ? (outH / 2) : outH;
-    const int botH = dualMode ? (outH - topH) : 0;
+    ComputeDimensions(opt_, layoutMode, outW, outH, outAspect);
+    if (g_env_cb &&
+        (outW != lastReportedW_ || outH != lastReportedH_ ||
+         std::fabs(outAspect - lastReportedAspect_) > 0.005f)) {
+        lastReportedW_ = outW;
+        lastReportedH_ = outH;
+        lastReportedAspect_ = outAspect;
+        struct retro_game_geometry geom{};
+        geom.base_width = static_cast<unsigned>(outW);
+        geom.base_height = static_cast<unsigned>(outH);
+        geom.max_width = 2560;
+        geom.max_height = 2160;
+        geom.aspect_ratio = outAspect;
+        g_env_cb(RETRO_ENVIRONMENT_SET_GEOMETRY, &geom);
+    }
+    const int topH = (dualMode || stackedMode) ? (outH / 2) : outH;
+    const int botH = (dualMode || stackedMode) ? (outH - topH) : 0;
     const float viewAspect = dualMode ? (static_cast<float>(outW) / static_cast<float>(topH)) : outAspect;
     const float viewWidth = 192.0f * viewAspect;
 
@@ -712,6 +761,12 @@ void DsUnifiedRunner::RunFrame() {
                 dsTouchY = std::clamp((ptrY - topH) * 192 / std::max(1, botH), 0, 191);
                 dsTouching = true;
             }
+        } else if (stackedMode) {
+            if (ptrY >= topH) {
+                dsTouchX = std::clamp(ptrX * 256 / std::max(1, outW), 0, 255);
+                dsTouchY = std::clamp((ptrY - topH) * 192 / std::max(1, botH), 0, 191);
+                dsTouching = true;
+            }
         } else if (sbsMode) {
             const int halfW = outW / 2;
             if (ptrX >= halfW) {
@@ -744,7 +799,7 @@ void DsUnifiedRunner::RunFrame() {
     }
 
     // Configure widescreen 3D before stepping melonDS
-    const bool wantWide3d = opt_.widescreen && viewWidth > 256.5f && !sbsMode &&
+    const bool wantWide3d = opt_.widescreen && viewWidth > 256.5f && (dualMode || mergedMode) &&
                             (merge_.FuncWatchOn() || merge_.PortableWatchOn());
     if (wantWide3d) {
         const bool walking = (dsKeys & ((1u << 4) | (1u << 5) | (1u << 6) | (1u << 7))) != 0;
@@ -829,6 +884,9 @@ void DsUnifiedRunner::RunFrame() {
             std::fill(botDst, botDst + static_cast<size_t>(outW) * botH, theme.page | 0xFF000000u);
             BlitDsScreen(botPx, botDst, outW, botH, dsBotDrawX, 0, dsBotDrawW, botH);
         }
+    } else if (stackedMode) {
+        BlitDsScreen(topPx, outPixels_.data(), outW, outH, 0, 0, outW, topH);
+        BlitDsScreen(botPx, outPixels_.data(), outW, outH, 0, topH, outW, botH);
     } else if (sbsMode) {
         std::fill(outPixels_.begin(), outPixels_.end(), 0xFF000000u);
         const int halfW = outW / 2;

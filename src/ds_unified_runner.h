@@ -58,8 +58,16 @@ private:
         std::string themeKey;
     };
 
+    enum class DsLayoutMode {
+        DualViews,
+        MergedFulldex,
+        StackedStandard,
+        SideBySide,
+    };
+
     OptionsSnapshot ReadOptions() const;
-    void ComputeDimensions(const OptionsSnapshot& opt, bool dualActive,
+    DsLayoutMode ResolveLayoutMode(const OptionsSnapshot& opt) const;
+    void ComputeDimensions(const OptionsSnapshot& opt, DsLayoutMode mode,
                            int& outW, int& outH, float& outAspect) const;
     void RefreshCompanion(const OptionsSnapshot& opt);
     void ActivateNavApp(int sel, const OptionsSnapshot& opt, bool dualActive);
@@ -96,6 +104,9 @@ private:
     bool wasRepelActive_ = false;
     bool dualShowCompanion_ = false;
     bool viewsSent_ = false;
+    int lastReportedW_ = 0;
+    int lastReportedH_ = 0;
+    float lastReportedAspect_ = 0.0f;
 
     DsZoom zoom_;
     std::vector<uint32_t> outPixels_;

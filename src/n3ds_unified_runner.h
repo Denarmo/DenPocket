@@ -22,6 +22,7 @@ public:
 
 private:
     bool loaded_ = false;
+    bool last_dual_host_ = false;
 };
 
 } // namespace denpocket

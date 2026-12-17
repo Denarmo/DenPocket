@@ -32,7 +32,7 @@ bool ComputeGbaSecondScreen() {
     std::string mode = GetOption("denpocket_gba_second_screen", "auto");
     if (mode == "on" || mode == "enabled") return true;
     if (mode == "off" || mode == "disabled") return false;
-    return (GetVideoViewsStatus() & RETRO_VIDEO_VIEWS_STATUS_PRESENTS) != 0;
+    return HostHasDualDisplays() && gbads_has_game_profile();
 }
 
 std::string MapGbadsOption(const char* key) {
@@ -44,7 +44,7 @@ std::string MapGbadsOption(const char* key) {
         return g_gbads_single_screen ? "disabled" : "enabled";
     }
     if (std::strcmp(key, "gbads_views") == 0) {
-        return "enabled";
+        return ComputeGbaSecondScreen() ? "enabled" : "disabled";
     }
     if (std::strcmp(key, "gbads_screens") == 0) {
         return g_gbads_swap ? "game_bottom" : "game_top";
@@ -124,6 +124,20 @@ bool RETRO_CALLCONV GbadsEnvCallback(unsigned cmd, void* data) {
         g_gbads_last_reported_h = av.geometry.base_height;
         return g_env_cb ? g_env_cb(RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO, &av) : false;
     }
+    case RETRO_ENVIRONMENT_GET_CURRENT_SOFTWARE_FRAMEBUFFER: {
+        if (g_gbads_single_screen) {
+            return false;
+        }
+        return g_env_cb ? g_env_cb(cmd, data) : false;
+    }
+    case RETRO_ENVIRONMENT_SET_VIDEO_VIEWS: {
+        auto* views = static_cast<struct retro_video_views*>(data);
+        if (!ComputeGbaSecondScreen() && views && views->num_views > 0) {
+            struct retro_video_views empty{ nullptr, 0, 0 };
+            return SetVideoViews(&empty);
+        }
+        return g_env_cb ? g_env_cb(cmd, data) : false;
+    }
     default:
         return g_env_cb ? g_env_cb(cmd, data) : false;
     }
@@ -134,7 +148,14 @@ void RETRO_CALLCONV GbadsVideoCallback(const void* data, unsigned width, unsigne
         return;
     }
     const bool wantSingle = !ComputeGbaSecondScreen();
-    g_gbads_single_screen = wantSingle;
+    if (wantSingle != g_gbads_single_screen) {
+        g_gbads_single_screen = wantSingle;
+        g_gbads_option_dirty = true;
+        if (wantSingle) {
+            struct retro_video_views empty{ nullptr, 0, 0 };
+            SetVideoViews(&empty);
+        }
+    }
     unsigned outHeight = height;
     const void* outData = data;
     if (wantSingle && width == 480 && height == 640 && data) {
@@ -225,6 +246,9 @@ bool GbaUnifiedRunner::Load(const struct retro_game_info* info) {
         return false;
     }
     loaded_ = true;
+    // Re-evaluate now that emu.gameCode and gba-ds profiles are populated.
+    g_gbads_single_screen = !ComputeGbaSecondScreen();
+    g_gbads_option_dirty = true;
     return true;
 }
 

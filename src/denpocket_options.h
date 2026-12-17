@@ -144,7 +144,7 @@ inline const struct retro_core_option_v2_definition kOptionDefs[] = {
         "denpocket_gba_second_screen",
         "GBA Second Screen HUD",
         "Second Screen",
-        "Auto enables GBA-DS live map/party second screen when dual-screen views are presented.",
+        "Auto enables GBA-DS second screen on dual-display devices for supported GBA games, and uses clean single-screen otherwise.",
         nullptr,
         "gba",
         { { "auto", "Auto (Second Screen on Dual-Display)" }, { "off", "Off" }, { "on", "Always On" }, { nullptr, nullptr } },
@@ -220,17 +220,19 @@ inline const struct retro_core_option_v2_definition kOptionDefs[] = {
         "denpocket_3ds_layout_option",
         "3DS Screen Layout",
         "Screen Layout",
-        "Arrangement of the top and bottom 3DS screens.",
+        "Auto uses dual-screen VIDEO_VIEWS on 2-screen devices and FullDex one-screen merge for supported 3DS Pokémon games on 1-screen devices.",
         nullptr,
         "n3ds",
         {
+            { "auto", "Auto (Dual on 2-Screen / FullDex Merge on 1-Screen)" },
+            { "fulldex_single", "FullDex One-Screen Merge" },
             { "default", "Default Top-Bottom" },
             { "single_screen", "Single Screen Only" },
             { "large_screen", "Large Screen, Small Screen" },
             { "side_by_side", "Side by Side" },
             { nullptr, nullptr }
         },
-        "default"
+        "auto"
     },
     {
         "denpocket_3ds_swap_screen",

@@ -27,7 +27,7 @@ std::string MapCitraOption(const char* key) {
 #else
         { "citra_resolution_factor", "denpocket_3ds_resolution_factor", "3" },
 #endif
-        { "citra_layout_option", "denpocket_3ds_layout_option", "default" },
+        { "citra_layout_option", "denpocket_3ds_layout_option", "auto" },
         { "citra_swap_screen", "denpocket_3ds_swap_screen", "Top" },
         { "citra_shaders_accurate_mul", "denpocket_3ds_shaders_accurate_mul", "disabled" },
         { "citra_texture_filter", "denpocket_3ds_texture_filter", "none" },
@@ -41,6 +41,9 @@ std::string MapCitraOption(const char* key) {
         if (std::strcmp(key, m.citra_key) == 0) {
             return GetOption(m.denpocket_key, m.fallback);
         }
+    }
+    if (std::strcmp(key, "denpocket_host_displays") == 0) {
+        return HostHasDualDisplays() ? "2" : "1";
     }
     if (std::strcmp(key, "citra_use_cpu_jit") == 0 ||
         std::strcmp(key, "citra_use_hw_shader") == 0 ||
@@ -129,6 +132,7 @@ int16_t RETRO_CALLCONV AzaharInputStateCallback(unsigned port, unsigned device, 
 
 bool N3dsUnifiedRunner::Load(const struct retro_game_info* info) {
     g_azahar_option_dirty = true;
+    last_dual_host_ = HostHasDualDisplays();
     azahar_retro_set_environment(AzaharEnvCallback);
     azahar_retro_set_video_refresh(AzaharVideoCallback);
     azahar_retro_set_audio_sample(AzaharAudioSampleCallback);
@@ -156,6 +160,11 @@ void N3dsUnifiedRunner::Unload() {
 
 void N3dsUnifiedRunner::RunFrame() {
     if (loaded_) {
+        const bool cur_dual = HostHasDualDisplays();
+        if (cur_dual != last_dual_host_) {
+            last_dual_host_ = cur_dual;
+            g_azahar_option_dirty = true;
+        }
         azahar_retro_run();
     }
 }
