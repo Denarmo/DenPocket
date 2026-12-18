@@ -41,6 +41,8 @@ public:
     void* GetMemoryData(unsigned id) override;
     size_t GetMemorySize(unsigned id) override;
     unsigned GetRegion() override;
+    void CheatReset() override;
+    void CheatSet(unsigned index, bool enabled, const char* code) override;
 
     void OnSaveDirty(const uint8_t* data, uint32_t len);
 
@@ -71,6 +73,13 @@ private:
                            int& outW, int& outH, float& outAspect) const;
     void RefreshCompanion(const OptionsSnapshot& opt);
     void ActivateNavApp(int sel, const OptionsSnapshot& opt, bool dualActive);
+    void SyncCheatsToCore();
+
+    struct CheatEntry {
+        bool enabled = false;
+        std::vector<uint32_t> words;
+    };
+    std::vector<CheatEntry> cheats_;
 
     std::unique_ptr<melonDS::NDS> nds_;
     std::vector<uint8_t> rom_;

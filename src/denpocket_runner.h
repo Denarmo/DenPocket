@@ -32,6 +32,12 @@ public:
         return 0;
     }
     virtual unsigned GetRegion() { return RETRO_REGION_NTSC; }
+    virtual void CheatReset() {}
+    virtual void CheatSet(unsigned index, bool enabled, const char* code) {
+        (void)index;
+        (void)enabled;
+        (void)code;
+    }
 };
 
 // Shared frontend callback holders maintained by denpocket_core.cpp

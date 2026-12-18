@@ -285,4 +285,11 @@ elseif(WIN32)
     if(MSVC)
         set_property(TARGET denpocket_libretro PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded")
     endif()
+elseif(UNIX AND NOT APPLE)
+    set_target_properties(denpocket_libretro PROPERTIES OUTPUT_NAME "denpocket_libretro")
+    target_link_libraries(denpocket_libretro PRIVATE m dl)
+    target_link_options(denpocket_libretro PRIVATE
+        "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/src/libretro.T"
+        "-Wl,--exclude-libs,ALL"
+    )
 endif()

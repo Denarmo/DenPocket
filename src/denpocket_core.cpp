@@ -272,7 +272,7 @@ RETRO_API void retro_get_system_info(struct retro_system_info* info) {
     if (!info) return;
     std::memset(info, 0, sizeof(*info));
     info->library_name = "DenPocket";
-    info->library_version = "1.0.8";
+    info->library_version = "1.0.9";
     info->valid_extensions = "gba|gb|gbc|sgb|nds|dsi|ids|3ds|cci|cxi|3dsx|app";
     info->need_fullpath = true;
     info->block_extract = false;
@@ -428,12 +428,16 @@ RETRO_API unsigned retro_get_region(void) {
     return denpocket::g_runner ? denpocket::g_runner->GetRegion() : RETRO_REGION_NTSC;
 }
 
-RETRO_API void retro_cheat_reset(void) {}
+RETRO_API void retro_cheat_reset(void) {
+    if (denpocket::g_runner) {
+        denpocket::g_runner->CheatReset();
+    }
+}
 
 RETRO_API void retro_cheat_set(unsigned index, bool enabled, const char* code) {
-    (void)index;
-    (void)enabled;
-    (void)code;
+    if (denpocket::g_runner) {
+        denpocket::g_runner->CheatSet(index, enabled, code);
+    }
 }
 
 } // extern "C"

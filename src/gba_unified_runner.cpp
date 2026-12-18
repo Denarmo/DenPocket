@@ -317,4 +317,16 @@ unsigned GbaUnifiedRunner::GetRegion() {
     return gbads_retro_get_region();
 }
 
+void GbaUnifiedRunner::CheatReset() {
+    if (loaded_) {
+        gbads_retro_cheat_reset();
+    }
+}
+
+void GbaUnifiedRunner::CheatSet(unsigned index, bool enabled, const char* code) {
+    if (loaded_) {
+        gbads_retro_cheat_set(index, enabled, code);
+    }
+}
+
 } // namespace denpocket

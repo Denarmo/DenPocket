@@ -367,6 +367,7 @@ void DsUnifiedRunner::Reset() {
     rc_reset();
     pk_nds_call_reset();
     zoom_.Reset();
+    SyncCheatsToCore();
     frame_ = 0;
     toast_.Show("Game reset", 90);
 }
@@ -993,7 +994,47 @@ bool DsUnifiedRunner::Unserialize(const void* data, size_t size) {
     rc_reset();
     pk_nds_call_reset();
     SyncRtcLocal(*nds_);
+    SyncCheatsToCore();
     return true;
+}
+
+void DsUnifiedRunner::SyncCheatsToCore() {
+    if (!nds_) return;
+    nds_->AREngine.Cheats.clear();
+    for (const auto& c : cheats_) {
+        if (!c.enabled || c.words.size() < 2 || (c.words.size() & 1u)) continue;
+        melonDS::ARCode ar;
+        ar.Enabled = true;
+        ar.Code = c.words;
+        nds_->AREngine.Cheats.push_back(std::move(ar));
+    }
+}
+
+void DsUnifiedRunner::CheatReset() {
+    cheats_.clear();
+    SyncCheatsToCore();
+}
+
+void DsUnifiedRunner::CheatSet(unsigned index, bool enabled, const char* code) {
+    if (index >= cheats_.size()) {
+        cheats_.resize(index + 1);
+    }
+    cheats_[index].enabled = enabled;
+    cheats_[index].words.clear();
+    if (code) {
+        std::string hex;
+        for (const char* p = code; *p; ++p) {
+            const unsigned char ch = static_cast<unsigned char>(*p);
+            if ((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f') || (ch >= 'A' && ch <= 'F')) {
+                hex.push_back(static_cast<char>(ch));
+                if (hex.size() == 8) {
+                    cheats_[index].words.push_back(static_cast<uint32_t>(std::strtoul(hex.c_str(), nullptr, 16)));
+                    hex.clear();
+                }
+            }
+        }
+    }
+    SyncCheatsToCore();
 }
 
 void* DsUnifiedRunner::GetMemoryData(unsigned id) {

@@ -19,6 +19,8 @@ public:
     void* GetMemoryData(unsigned id) override;
     size_t GetMemorySize(unsigned id) override;
     unsigned GetRegion() override;
+    void CheatReset() override;
+    void CheatSet(unsigned index, bool enabled, const char* code) override;
 
 private:
     bool loaded_ = false;

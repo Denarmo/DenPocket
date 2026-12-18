@@ -209,4 +209,16 @@ unsigned N3dsUnifiedRunner::GetRegion() {
     return azahar_retro_get_region();
 }
 
+void N3dsUnifiedRunner::CheatReset() {
+    if (loaded_) {
+        azahar_retro_cheat_reset();
+    }
+}
+
+void N3dsUnifiedRunner::CheatSet(unsigned index, bool enabled, const char* code) {
+    if (loaded_) {
+        azahar_retro_cheat_set(index, enabled, code);
+    }
+}
+
 } // namespace denpocket
